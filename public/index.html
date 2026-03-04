@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaWatchHelper</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --card: #1a1a1a;
+      --card2: #222;
+      --border: #2a2a2a;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --text: #f0f0f0;
+      --muted: #888;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #eab308;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Layout ── */
+    .app {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .dashboard {
+      flex: 0 0 60%;
+      overflow-y: auto;
+      padding: 24px;
+      border-right: 1px solid var(--border);
+    }
+
+    .chat-panel {
+      flex: 0 0 40%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .app-header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .app-header .logo {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+
+    .app-header .tagline {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* ── Section titles ── */
+    .section {
+      margin-bottom: 32px;
+    }
+
+    .section-title {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    /* ── Horizontal scroll shelf ── */
+    .shelf {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    /* ── Poster card ── */
+    .poster-card {
+      flex: 0 0 120px;
+      background: var(--card);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      transition: transform 0.15s, border-color 0.15s;
+      cursor: default;
+    }
+
+    .poster-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .poster-card .poster-img {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      display: block;
+      background: var(--card2);
+    }
+
+    .poster-card .poster-placeholder {
+      width: 100%;
+      height: 170px;
+      background: var(--card2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+    }
+
+    .poster-card .poster-info {
+      padding: 8px;
+    }
+
+    .poster-card .poster-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+
+    .poster-card .poster-meta {
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.6rem;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge-completed { background: #16531e; color: var(--green); }
+    .badge-watching  { background: #1a3a6e; color: var(--accent); }
+    .badge-dropped   { background: #5a1a1a; color: var(--red); }
+    .badge-progress  { background: var(--card2); color: var(--muted); }
+
+    /* ── Recommendations grid ── */
+    .rec-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .rec-card {
+      background: var(--card);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .rec-card .rec-poster {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .rec-card .rec-poster-ph {
+      width: 100%;
+      height: 140px;
+      background: var(--card2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+    }
+
+    .rec-card .rec-body {
+      padding: 10px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .rec-card .rec-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .rec-card .rec-meta {
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    .rec-card .rec-reason {
+      font-size: 0.68rem;
+      color: #b0b0b0;
+      font-style: italic;
+      flex: 1;
+    }
+
+    .btn-watchlist {
+      margin-top: 6px;
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      align-self: flex-start;
+    }
+
+    .btn-watchlist:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ── Taste Profile ── */
+    .profile-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .profile-box p {
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: #ccc;
+    }
+
+    .profile-label {
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    /* ── Chat panel ── */
+    .chat-header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 88%;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg.ai {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 0.83rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    .msg.user .msg-bubble {
+      background: var(--accent);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.ai .msg-bubble {
+      background: var(--card);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    /* ── Typing indicator ── */
+    .typing {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 12px 14px;
+      background: var(--card);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      width: fit-content;
+    }
+
+    .typing-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--muted);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+      40% { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* ── In-chat cards ── */
+    .chat-card-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .chat-poster-card {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      width: 100px;
+      flex-shrink: 0;
+    }
+
+    .chat-poster-card img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .chat-poster-card .chat-poster-ph {
+      width: 100%;
+      height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      background: var(--card);
+    }
+
+    .chat-poster-card .chat-card-info {
+      padding: 6px;
+    }
+
+    .chat-poster-card .chat-card-title {
+      font-size: 0.65rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-poster-card .chat-card-meta {
+      font-size: 0.6rem;
+      color: var(--muted);
+    }
+
+    .chat-poster-card .chat-card-reason {
+      font-size: 0.6rem;
+      color: #999;
+      font-style: italic;
+      margin-top: 2px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* ── Input area ── */
+    .chat-input-area {
+      border-top: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      gap: 10px;
+      background: var(--card);
+      flex-shrink: 0;
+    }
+
+    .chat-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.85rem;
+      padding: 10px 14px;
+      outline: none;
+      resize: none;
+      font-family: inherit;
+      transition: border-color 0.15s;
+      max-height: 100px;
+      overflow-y: auto;
+    }
+
+    .chat-input:focus { border-color: var(--accent); }
+
+    .btn-send {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0 18px;
+      cursor: pointer;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .btn-send:hover { background: var(--accent-hover); }
+    .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Empty states ── */
+    .empty-state {
+      color: var(--muted);
+      font-size: 0.78rem;
+      padding: 14px 0;
+    }
+
+    /* ── Watchlist section ── */
+    .watchlist-shelf { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+    /* ── TMDB poster link ── */
+    .poster-link {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      line-height: 0;
+      overflow: hidden;
+      width: 100%;
+      cursor: pointer;
+    }
+
+    .poster-link:hover img,
+    .poster-link:hover .poster-placeholder,
+    .poster-link:hover .rec-poster-ph,
+    .poster-link:hover .chat-poster-ph {
+      opacity: 0.85;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      body { overflow: auto; }
+      .app { flex-direction: column; height: auto; }
+      .dashboard { flex: none; border-right: none; border-bottom: 1px solid var(--border); }
+      .chat-panel { flex: none; height: 70vh; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <span class="logo">🎬 MediaWatchHelper</span>
+  <span class="tagline">Your AI-powered watch companion</span>
+</header>
+
+<main class="app">
+
+  <!-- ── LEFT: Dashboard ── -->
+  <section class="dashboard" id="dashboard">
+
+    <div class="section" id="section-watching" style="display:none">
+      <div class="section-title">Continue Watching</div>
+      <div class="shelf" id="shelf-watching"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Recently Watched</div>
+      <div class="shelf" id="shelf-history">
+        <span class="empty-state">Nothing logged yet — tell the chat what you've watched!</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Your Watchlist</div>
+      <div class="watchlist-shelf" id="shelf-watchlist">
+        <span class="empty-state">Add items from recommendations.</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Recommended For You</div>
+      <div class="rec-grid" id="rec-grid">
+        <span class="empty-state" style="grid-column:1/-1">Log a few watches to get personalised picks.</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Your Taste Profile</div>
+      <div class="profile-box">
+        <p id="profile-text">Your profile will appear here once the AI learns your tastes.</p>
+        <div class="profile-label">Updated by AI as you log more watches</div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ── RIGHT: Chat ── -->
+  <section class="chat-panel">
+    <div class="chat-header">Chat with MediaWatchHelper</div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-input-area">
+      <textarea
+        class="chat-input"
+        id="chat-input"
+        placeholder="Just finished Severance S2…"
+        rows="1"
+      ></textarea>
+      <button class="btn-send" id="btn-send">Send</button>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  const TMDB_IMG   = 'https://image.tmdb.org/t/p/w500';
+  const TMDB_BG    = 'https://image.tmdb.org/t/p/w1280';
+
+  let conversationHistory = [];
+
+  // ── Utility ────────────────────────────────────────────────────────────────
+
+  function posterUrl(path) {
+    return path ? TMDB_IMG + path : null;
+  }
+
+  function starRating(r) {
+    return r ? `⭐ ${Number(r).toFixed(1)}` : '';
+  }
+
+  function statusBadge(status, progress) {
+    if (status === 'completed') return `<span class="badge badge-completed">✅ Done</span>`;
+    if (status === 'watching')  return progress
+      ? `<span class="badge badge-watching">${progress}</span>`
+      : `<span class="badge badge-watching">Watching</span>`;
+    if (status === 'dropped')   return `<span class="badge badge-dropped">❌ Dropped</span>`;
+    return '';
+  }
+
+  function mediaTypeBadge(t) {
+    return t === 'tv' ? 'TV' : 'Movie';
+  }
+
+  function tmdbLink(item) {
+    const id = item.tmdb_id;
+    const type = item.media_type || 'movie';
+    return id ? `https://www.themoviedb.org/${type}/${id}` : null;
+  }
+
+  function wrapWithLink(html, url) {
+    if (!url) return html;
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="poster-link">${html}</a>`;
+  }
+
+  // ── Poster card (shelf) ────────────────────────────────────────────────────
+
+  function makePosterCard(item) {
+    const url = posterUrl(item.tmdb_poster_path || item.poster_path);
+    const year = item.tmdb_year || item.year || '';
+    const rating = starRating(item.tmdb_rating || item.rating);
+    const link = tmdbLink(item);
+    const imgHtml = url
+      ? `<img class="poster-img" src="${url}" alt="${escHtml(item.title)}" loading="lazy" />`
+      : `<div class="poster-placeholder">🎬</div>`;
+    const badge = item.status ? statusBadge(item.status, item.progress) : '';
+
+    const card = document.createElement('div');
+    card.className = 'poster-card';
+    card.innerHTML = `
+      ${wrapWithLink(imgHtml, link)}
+      <div class="poster-info">
+        <div class="poster-title" title="${escHtml(item.title)}">${escHtml(item.title)}</div>
+        <div class="poster-meta">${year}${rating ? ' · ' + rating : ''}</div>
+        ${badge}
+      </div>
+    `;
+    return card;
+  }
+
+  // ── Watchlist card ─────────────────────────────────────────────────────────
+
+  function makeWatchlistCard(item) {
+    const card = makePosterCard(item);
+    const del = document.createElement('button');
+    del.className = 'btn-watchlist';
+    del.style.color = 'var(--red)';
+    del.style.borderColor = 'var(--red)';
+    del.textContent = '✕ Remove';
+    del.onclick = async () => {
+      await fetch(`/api/watchlist/${item.id}`, { method: 'DELETE' });
+      loadWatchlist();
+    };
+    card.querySelector('.poster-info').appendChild(del);
+    return card;
+  }
+
+  // ── Rec card ───────────────────────────────────────────────────────────────
+
+  function makeRecCard(rec) {
+    const url = posterUrl(rec.poster_path);
+    const link = tmdbLink(rec);
+    const imgHtml = url
+      ? `<img class="rec-poster" src="${url}" alt="${escHtml(rec.title)}" loading="lazy" />`
+      : `<div class="rec-poster-ph">🎬</div>`;
+    const rating = starRating(rec.rating);
+
+    const card = document.createElement('div');
+    card.className = 'rec-card';
+    card.innerHTML = `
+      ${wrapWithLink(imgHtml, link)}
+      <div class="rec-body">
+        <div class="rec-title">${escHtml(rec.title)}</div>
+        <div class="rec-meta">${rec.year || ''} ${rating ? '· ' + rating : ''} · ${mediaTypeBadge(rec.media_type)}</div>
+        <div class="rec-reason">${escHtml(rec.reason || '')}</div>
+        <button class="btn-watchlist" data-title="${escHtml(rec.title)}" data-type="${rec.media_type}" data-reason="${escHtml(rec.reason || '')}">+ Watchlist</button>
+      </div>
+    `;
+    card.querySelector('.btn-watchlist').addEventListener('click', () => addToWatchlist(rec));
+    return card;
+  }
+
+  // ── In-chat poster card ────────────────────────────────────────────────────
+
+  function makeChatCard(item) {
+    const url = posterUrl(item.tmdb_poster_path || item.poster_path);
+    const link = tmdbLink(item);
+    const imgHtml = url
+      ? `<img src="${url}" alt="${escHtml(item.title)}" loading="lazy" />`
+      : `<div class="chat-poster-ph">🎬</div>`;
+    const rating = starRating(item.tmdb_rating || item.rating);
+    const year = item.tmdb_year || item.year || '';
+
+    const card = document.createElement('div');
+    card.className = 'chat-poster-card';
+    card.innerHTML = `
+      ${wrapWithLink(imgHtml, link)}
+      <div class="chat-card-info">
+        <div class="chat-card-title" title="${escHtml(item.title)}">${escHtml(item.title)}</div>
+        <div class="chat-card-meta">${year}${rating ? ' · ' + rating : ''}</div>
+        ${item.reason ? `<div class="chat-card-reason">${escHtml(item.reason)}</div>` : ''}
+      </div>
+    `;
+    return card;
+  }
+
+  // ── Chat ───────────────────────────────────────────────────────────────────
+
+  const chatEl   = document.getElementById('chat-messages');
+  const inputEl  = document.getElementById('chat-input');
+  const sendBtn  = document.getElementById('btn-send');
+
+  function appendMessage(role, text, cards) {
+    const wrap = document.createElement('div');
+    wrap.className = `msg ${role}`;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+
+    if (cards && cards.length) {
+      const row = document.createElement('div');
+      row.className = 'chat-card-row';
+      cards.forEach(c => row.appendChild(makeChatCard(c)));
+      wrap.appendChild(row);
+    }
+
+    chatEl.appendChild(wrap);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    return wrap;
+  }
+
+  function showTyping() {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ai';
+    wrap.id = 'typing-indicator';
+    wrap.innerHTML = `
+      <div class="typing">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div>`;
+    chatEl.appendChild(wrap);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    appendMessage('user', text);
+    conversationHistory.push({ role: 'user', content: text });
+
+    showTyping();
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, history: conversationHistory.slice(-10) }),
+      });
+
+      removeTyping();
+
+      if (!res.ok) {
+        appendMessage('ai', 'Sorry, something went wrong. Please try again.');
+        return;
+      }
+
+      const data = await res.json();
+      const aiText = data.message || '';
+      conversationHistory.push({ role: 'assistant', content: aiText });
+
+      // Show cards depending on action
+      let cards = [];
+      if (data.action === 'logged' && data.logged_item) {
+        cards = [data.logged_item];
+        loadHistory();         // refresh dashboard
+        loadProfile();
+      } else if (data.action === 'recommended' && data.recommendations) {
+        cards = data.recommendations;
+      }
+
+      appendMessage('ai', aiText, cards);
+
+      // Keep last 10 turns
+      if (conversationHistory.length > 20) conversationHistory = conversationHistory.slice(-20);
+    } catch {
+      removeTyping();
+      appendMessage('ai', 'Network error — are you connected?');
+    } finally {
+      sendBtn.disabled = false;
+      inputEl.focus();
+    }
+  }
+
+  sendBtn.addEventListener('click', sendMessage);
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 100) + 'px';
+  });
+
+  // ── Data loaders ───────────────────────────────────────────────────────────
+
+  async function loadHistory() {
+    const data = await fetch('/api/history').then(r => r.json()).catch(() => []);
+
+    const watching = data.filter(i => i.status === 'watching');
+    const recent   = data.slice(0, 6);
+
+    // Continue watching
+    const secWatching = document.getElementById('section-watching');
+    const shelfWatching = document.getElementById('shelf-watching');
+    shelfWatching.innerHTML = '';
+    if (watching.length) {
+      secWatching.style.display = '';
+      watching.forEach(item => shelfWatching.appendChild(makePosterCard(item)));
+    } else {
+      secWatching.style.display = 'none';
+    }
+
+    // Recently watched
+    const shelfHistory = document.getElementById('shelf-history');
+    shelfHistory.innerHTML = '';
+    if (recent.length) {
+      recent.forEach(item => shelfHistory.appendChild(makePosterCard(item)));
+    } else {
+      shelfHistory.innerHTML = '<span class="empty-state">Nothing logged yet.</span>';
+    }
+  }
+
+  async function loadWatchlist() {
+    const data = await fetch('/api/watchlist').then(r => r.json()).catch(() => []);
+    const shelf = document.getElementById('shelf-watchlist');
+    shelf.innerHTML = '';
+    if (data.length) {
+      data.forEach(item => shelf.appendChild(makeWatchlistCard(item)));
+    } else {
+      shelf.innerHTML = '<span class="empty-state">Add items from recommendations.</span>';
+    }
+  }
+
+  async function loadRecommendations() {
+    const grid = document.getElementById('rec-grid');
+    grid.innerHTML = '<span class="empty-state" style="grid-column:1/-1">Loading…</span>';
+    const data = await fetch('/api/recommendations').then(r => r.json()).catch(() => []);
+    grid.innerHTML = '';
+    if (Array.isArray(data) && data.length) {
+      data.forEach(rec => grid.appendChild(makeRecCard(rec)));
+    } else {
+      grid.innerHTML = '<span class="empty-state" style="grid-column:1/-1">Log a few watches to get personalised picks.</span>';
+    }
+  }
+
+  async function loadProfile() {
+    const data = await fetch('/api/profile').then(r => r.json()).catch(() => ({}));
+    const el = document.getElementById('profile-text');
+    el.textContent = data.profile || 'Your profile will appear here once the AI learns your tastes.';
+  }
+
+  async function addToWatchlist(rec) {
+    await fetch('/api/watchlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: rec.title,
+        media_type: rec.media_type,
+        ai_reason: rec.reason,
+      }),
+    });
+    loadWatchlist();
+  }
+
+  function escHtml(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Bootstrap ──────────────────────────────────────────────────────────────
+
+  async function init() {
+    appendMessage('ai', "Hey! Tell me what you've been watching, or ask me what to watch next.");
+    await Promise.all([loadHistory(), loadWatchlist(), loadProfile()]);
+    loadRecommendations(); // non-blocking, can be slow
+  }
+
+  init();
+</script>
+</body>
+</html>

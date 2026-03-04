@@ -1,0 +1,20 @@
+name = "cf-ai-mediawatchhelper"
+main = "src/index.ts"
+compatibility_date = "2025-02-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mediawatchhelper-db"
+database_id = "cdae4bd8-796d-46e1-b362-417595caf8ee"
+
+[[kv_namespaces]]
+binding = "TASTE_KV"
+id = "e5a0df200026455082a6a8c0f5a8d169"
+
+[ai]
+binding = "AI"
+remote = true
